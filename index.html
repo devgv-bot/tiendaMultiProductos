@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Tienda MultiProductos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+body {
+  font-family: Arial;
+  margin:0;
+  background:#f8fafc;
+  color:#1f2937;
+}
+header {
+  background: linear-gradient(90deg, #2563eb, #1d4ed8);
+  color:white;
+  padding:15px;
+  text-align:center;
+  position:relative;
+}
+
+#btnCarrito {
+  position:absolute;
+  right:20px;
+  top:15px;
+  background:#22c55e;
+  color:white;
+  border:none;
+  padding:10px 14px;
+  border-radius:8px;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+#btnCar {
+  background:#22c55e;
+  color:white;
+  border:none;
+  padding:8px 12px;
+  border-radius:6px;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+.filtros {
+  display:flex;
+  gap:10px;
+  padding:10px;
+  justify-content:center;
+  flex-wrap:wrap;
+}
+
+.filtros button {
+  background:#e2e8f0;
+  color:#1f2937;
+  border:none;
+  padding:8px 14px;
+  border-radius:20px;
+  cursor:pointer;
+  transition: all 0.2s ease;
+}
+
+#inputBuscar:focus {
+  outline:none;
+  border:1px solid #007bff;
+  box-shadow:0 0 5px rgba(0,123,255,0.5);
+}
+
+
+.productos {
+  display:grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap:15px;
+  padding:20px;
+}
+
+.producto {
+  background:white;
+  padding:15px;
+  border-radius:10px;
+  text-align:center;
+}
+
+.producto {
+  background:white;
+  padding:15px;
+  border-radius:12px;
+  text-align:center;
+  box-shadow:0 4px 10px rgba(0,0,0,0.08);
+  transition: transform 0.2s ease;
+}
+
+.producto:hover {
+  transform: translateY(-5px);
+}
+
+
+.producto img {
+  width:100%;
+  height:150px;
+  object-fit:cover;
+  border-radius:10px;
+}
+
+/*.contenedor {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 20px;
+  padding: 20px;
+}*/
+
+#carrito {
+  position: fixed;
+  right: 10px;
+  top: 80px;
+  width: 260px;
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+
+  display: flex;           /* 👈 SIEMPRE flex */
+  flex-direction: column;
+  max-height: 80vh;
+
+  opacity: 0;              /* 👈 oculto visual */
+  pointer-events: none;    /* 👈 no clickeable */
+  transform: translateY(-10px);
+  transition: all 0.3s ease;
+
+  transform: translateX(100%);
+  transition: 0.3s ease;
+
+}
+
+#carrito.activo {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+  transform: translateX(0);
+}
+
+#carrito ul {
+  list-style: none;
+  padding: 0;
+}
+
+#carrito li {
+  background:#f1f1f1;
+  margin-bottom:10px;
+  padding:10px;
+  border-radius:8px;
+}
+
+#carrito p,
+#carrito button {
+  margin-top: 5px;
+}
+
+#carrito button {
+  margin:3px;
+  padding:5px 8px;
+  border:none;
+  border-radius:5px;
+  cursor:pointer;
+}
+
+#carrito button:hover, .filtros button:hover{
+  opacity:0.8;
+  background: #28a745;
+}
+
+#btnComprar {
+  width: 100%;
+  background:#2563eb;
+  color:white;
+  padding:10px;
+  border:none;
+  border-radius:8px;
+  margin-top:10px;
+  cursor:pointer;
+}
+
+.filtros button.activo {
+  background:#2563eb;
+  color:white;
+  box-shadow: 0 3px 8px rgba(37,99,235,0.3);
+}
+
+#lista {
+  overflow-y: auto;
+  flex: 1;
+  margin-bottom: 10px;
+}
+
+#toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #22c55e;
+  color: white;
+  padding: 10px 15px;
+  border-radius: 8px;
+  opacity: 0;
+  transition: 0.3s;
+}
+#toast.mostrar {
+  opacity: 1;
+}
+
+
+/*.logo-container {
+  display:flex;*/
+
+  /*align-items:center;
+  justify-content:center;
+  gap:10px;
+}
+
+#logo {
+  width:190px;
+  height:120px;
+  border-radius:6%;
+  background:rgb(255, 255, 255);
+}
+  
+    <img src="logod.png" alt="Logo Tienda" id="logo">
+
+*/
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-container">
+
+    <h1>Tienda MultiProductos</h1>
+  </div>
+
+  <button id="btnCarrito" onclick="toggleCarrito()">🛒 Ver carrito</button>
+</header>
+
+<div style="text-align:center; padding:10px;">
+  <input 
+    type="text" 
+    id="inputBuscar" 
+    placeholder="🔍 Buscar productos..."
+    oninput="buscar()"
+    style="padding:10px; width:250px; border-radius:20px; border:1px solid #ccc;"
+  >
+</div>
+
+<div class="filtros">
+<button class="btnFiltro" onclick="filtrar('todos', this)">Todos</button>
+<button class="btnFiltro" onclick="filtrar('perfumes', this)">Perfumes</button>
+<button class="btnFiltro" onclick="filtrar('hogar', this)">Hogar</button>
+<button class="btnFiltro" onclick="filtrar('cocina', this)">Cocina</button>
+<button class="btnFiltro" onclick="filtrar('baño', this)">Baño</button>
+<button class="btnFiltro" onclick="filtrar('ropa', this)">Ropa</button>
+</div>
+
+<div class="contenedor">
+  <div class="catalogo">
+    <div class="productos" id="productos"></div>
+  </div>
+
+  <div id="carrito">
+    <h3>🛒 Carrito</h3>
+    <ul id="lista"></ul>
+    <p>Total: ₡<span id="total">0</span></p>
+    <button onclick="comprar()" id="btnComprar">Finalizar compra</button>
+    <button onclick="limpiarCarrito()">Vaciar carrito</button>
+  </div>
+</div>
+
+<div id="toast">Producto agregado 🛒</div>
+<script>
+/*CONFIGURAR*/
+const SUPABASE_URL = "https://aymeodonbgfbdozivvda.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5bWVvZG9uYmdmYmRveml2dmRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMjc5MDAsImV4cCI6MjA5MDkwMzkwMH0.mElb7bCYM0grSnQUvBuxtPs9T5NqpHZG-GPuESsoQow";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let productosGlobal = [];
+let carrito = JSON.parse(localStorage.getItem("carrito")) || [];
+let categoriaActual = "todos";
+
+async function cargarProductos() {
+  const { data } = await supabaseClient.from("productos").select("*");
+  productosGlobal = data;
+  mostrarProductos(data);
+}
+
+function mostrarProductos(productos) {
+  const contenedor = document.getElementById("productos");
+  contenedor.innerHTML = "";
+
+  productos.forEach(p => {
+    contenedor.innerHTML += `
+      <div class="producto">
+        <img src="${p.imagen}">
+        <h3>${p.nombre}</h3>
+        <p>₡${p.precio}</p>
+        <button id="btnCar" onclick='agregar(${JSON.stringify(p)})'>Agregar</button>
+      </div>
+    `;
+  });
+}
+
+function filtrar(cat, btn) {
+  categoriaActual = cat;
+
+  document.querySelectorAll(".btnFiltro").forEach(b => {
+    b.classList.remove("activo");
+  });
+
+  btn.classList.add("activo");
+
+  aplicarFiltros();
+}
+
+/*APLICAR FILTROS*/
+
+function aplicarFiltros() {
+  const texto = document.getElementById("inputBuscar").value.toLowerCase();
+
+  let lista = productosGlobal;
+
+  // filtrar por categoría
+  if (categoriaActual !== "todos") {
+    lista = lista.filter(p => p.categoria === categoriaActual);
+  }
+
+  // filtrar por texto
+  if (texto !== "") {
+    lista = lista.filter(p =>
+      p.nombre.toLowerCase().includes(texto)
+    );
+  }
+  mostrarProductos(lista);
+}
+
+/*BARRA DE BUSQUEDA*/
+
+function buscar() {
+  aplicarFiltros();
+}
+
+/*AGREGAR EN EL CARRITO*/
+
+/*function agregar(p) {
+  const existe = carrito.find(item => item.id === p.id);
+
+  if (existe) {
+    existe.cantidad += 1;
+  } else {
+    carrito.push({ ...p, cantidad: 1 });
+  }
+
+  localStorage.setItem("carrito", JSON.stringify(carrito));
+  actualizarCarrito();
+  mostrarToast();
+}*/
+
+function agregar(p) {
+  const existe = carrito.find(item => item.id === p.id);
+
+  if (existe) {
+    existe.cantidad += 1;
+  } else {
+    carrito.push({ ...p, cantidad: 1 });
+  }
+
+  localStorage.setItem("carrito", JSON.stringify(carrito));
+  actualizarCarrito();
+
+  if (carrito.length === 1) {
+    document.getElementById("carrito").classList.add("activo");
+  }
+  actualizarCarrito();
+  mostrarToast();
+}
+
+/*ACTUALIZAR CARRITO*/
+
+function actualizarCarrito() {
+  const lista = document.getElementById("lista");
+  const total = document.getElementById("total");
+
+  const totalItems = carrito.reduce((acc, p) => acc + p.cantidad, 0);
+  document.getElementById("btnCarrito").innerText = `🛒 Ver carrito (${totalItems})`;
+
+  lista.innerHTML = "";
+  let suma = 0;
+
+  carrito.forEach((p, index) => {
+lista.innerHTML += `
+  <li>
+    <strong>${p.nombre}</strong><br>
+    ₡${p.precio} x ${p.cantidad} = <b>₡${p.precio * p.cantidad}</b>
+    <br>
+    <button onclick="cambiarCantidad(${index}, -1)">➖</button>
+    <button onclick="cambiarCantidad(${index}, 1)">➕</button>
+    <button onclick="eliminar(${index})">❌</button>
+  </li>
+`;
+
+    suma += p.precio * p.cantidad;
+  });
+
+  total.textContent = suma;
+}
+
+/*CAMBIAR CANTIDAD*/
+
+function cambiarCantidad(index, cambio) {
+  carrito[index].cantidad += cambio;
+
+  if (carrito[index].cantidad <= 0) {
+    carrito.splice(index, 1);
+  }
+
+  localStorage.setItem("carrito", JSON.stringify(carrito));
+  actualizarCarrito();
+}
+
+/*ELIMINAR PRODUCTO*/
+
+function eliminar(index) {
+  carrito.splice(index, 1);
+  localStorage.setItem("carrito", JSON.stringify(carrito));
+  actualizarCarrito();
+}
+
+/*LIMPIAR CARRITO*/
+/*
+function limpiarCarrito() {
+  if (!confirm("¿Vaciar carrito?")) return;
+
+  carrito = [];
+  localStorage.removeItem("carrito");
+  actualizarCarrito();
+}*/
+
+function limpiarCarrito() {
+  carrito = [];
+  localStorage.removeItem("carrito");
+  actualizarCarrito();
+}
+
+actualizarCarrito();
+cargarProductos();
+
+function toggleCarrito() {
+  const carrito = document.getElementById("carrito");
+  carrito.classList.toggle("activo");
+}
+
+window.onload = () => {
+  document.querySelector(".btnFiltro").classList.add("activo");
+};
+
+if (carrito.length === 0) {
+  lista.innerHTML = "<p>Tu carrito está vacío 🛒</p>";
+}
+
+function mostrarToast() {
+  const toast = document.getElementById("toast");
+  toast.classList.add("mostrar");
+
+  setTimeout(() => {
+    toast.classList.remove("mostrar");
+  }, 1500);
+}
+
+async function comprar() {
+  if (carrito.length === 0) {
+    alert("Carrito vacío");
+    return;
+  }
+
+  const pedidoID = generarPedidoID();
+  const total = document.getElementById("total").textContent;
+
+  try {
+    // guardar cabecera
+    await guardarPedido(pedidoID, total);
+
+    // guardar detalle
+    await guardarDetallePedido(pedidoID);
+
+  } catch (error) {
+    alert("Error al guardar pedido");
+    return;
+  }
+
+  document.getElementById("carrito").classList.remove("activo");
+
+  let mensaje = `Pedido: ${pedidoID}%0A%0A`;
+
+  carrito.forEach(p => {
+    mensaje += `- ${p.nombre} x${p.cantidad} = ₡${p.precio * p.cantidad}%0A`;
+  });
+
+  mensaje += `%0ATotal: ₡${total}`;
+
+  alert(`Tu número de pedido es: ${pedidoID}`);
+
+  window.open(`https://wa.me/50687848328?text=${mensaje}`);
+
+  // limpiar carrito después de compra
+  limpiarCarrito();
+}
+
+function generarPedidoID() {
+  const fecha = new Date();
+
+  const año = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+
+  const random = Math.floor(1000 + Math.random() * 9000);
+
+  return `PED-${año}${mes}${dia}-${random}`;
+}
+
+async function guardarPedido(pedidoID, total) {
+  await supabaseClient.from("pedidos").insert([
+    {
+      numero: pedidoID,
+      total: total
+    }
+  ]);
+}
+
+async function guardarDetallePedido(pedidoID) {
+  const detalles = carrito.map(p => ({
+    pedido_id: pedidoID,
+    producto: p.nombre,
+    cantidad: p.cantidad,
+    precio: p.precio
+  }));
+
+  const { error } = await supabaseClient
+    .from("detalle_pedidos")
+    .insert(detalles);
+
+  if (error) {
+    console.error("Error guardando detalle:", error);
+    throw error;
+  }
+}
+
+</script>
+
+</body>
+</html>
